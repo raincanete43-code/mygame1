@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Purple Minesweeper</title>
+<style>
+  body {
+    margin: 0;
+    background: #1a0033;
+    color: #0eaeee;
+    font-family: monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    user-select: none;
+  }
+  h1 {
+    margin-bottom: 10px;
+    text-shadow: 0 0 8px #76df20;
+  }
+  #game {
+    display: grid;
+    grid-template-columns: repeat(10, 32px);
+    grid-template-rows: repeat(10, 32px);
+    gap: 3px;
+    margin-bottom: 15px;
+  }
+  .cell {
+    width: 32px;
+    height: 32px;
+    background: #122592;
+    border-radius: 6px;
+    box-shadow: inset 0 0 8px   #917eff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    font-size: 18px;
+    cursor: pointer;
+    color: #baffe5;
+    user-select: none;
+  }
+  .cell.open {
+    background: #7eff8f;
+    box-shadow: inset 0 0 10px #4b2c87;
+    cursor: default;
+    color: #1a0033;
+  }
+  .cell.flagged {
+    background: #9c6fff;
+    color: #fff;
+  }
+  #message {
+    font-size: 20px;
+    margin-bottom: 15px;
+    min-height: 24px;
+    text-shadow: 0 0 7px #b3a2ff;
+  }
+  button {
+    background: #6f48ff;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 20px;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 0 18px #a490ff;
+    transition: background 0.3s;
+  }
+  button:hover {
+    background: #957eff;
+  }
+</style>
+</head>
+<body>
+
+<h1>Purple Minesweeper</h1>
+<div id="message">Click a cell to start!</div>
+<div id="game"></div>
+<button id="resetBtn">Try again </button>
+
+<script>
+const gridSize = 10;
+const minesCount = 5;
+const gameContainer = document.getElementById('game');
+const message = document.getElementById('message');
+const resetBtn = document.getElementById('resetBtn');
+
+let board = [];
+let minePositions = new Set();
+let openedCount = 0;
+let flagsLeft = minesCount;
+let gameOver = false;
+
+function createBoard() {
+  gameContainer.innerHTML = '';
+  board = [];
+  minePositions = new Set();
+  openedCount = 0;
+  flagsLeft = minesCount;
+  gameOver = false;
+  message.textContent = `Flags left: ${flagsLeft}`;
+
+  // Create grid cells
+  for (let i = 0; i < gridSize * gridSize; i++) {
+    const cell = document.createElement('div');
+    cell.classList.add('cell');
+    cell.dataset.index = i;
+    cell.dataset.open = 'false';
+    cell.dataset.flagged = 'false';
+    cell.addEventListener('click', handleCellClick);
+    cell.addEventListener('contextmenu', handleRightClick);
+    gameContainer.appendChild(cell);
+    board.push(cell);
+  }
+}
+
+function placeMines(firstClickIndex) {
+  while (minePositions.size < minesCount) {
+    let pos = Math.floor(Math.random() * gridSize * gridSize);
+    if (pos !== firstClickIndex && !minePositions.has(pos)) {
+      minePositions.add(pos);
+    }
+  }
+}
+
+function getNeighbors(index) {
+  const neighbors = [];
+  const row = Math.floor(index / gridSize);
+  const col = index % gridSize;
+
+  for (let r = row - 1; r <= row + 1; r++) {
+    for (let c = col - 1; c <= col + 1; c++) {
+      if (
+        r >= 0 && r < gridSize &&
+        c >= 0 && c < gridSize &&
+        !(r === row && c === col)
+      ) {
+        neighbors.push(r * gridSize + c);
+      }
+    }
+  }
+  return neighbors;
+}
+
+function countMinesAround(index) {
+  return getNeighbors(index).filter(i => minePositions.has(i)).length;
+}
+
+function openCell(index) {
+  if (gameOver) return;
+  const cell = board[index];
+  if (cell.dataset.open === 'true' || cell.dataset.flagged === 'true') return;
+
+  cell.dataset.open = 'true';
+  cell.classList.add('open');
+  openedCount++;
+
+  if (minePositions.has(index)) {
+    cell.textContent = '💣';
+    cell.style.color = '#ff3b3b';
+    gameOver = true;
+    revealMines();
+    message.textContent = '💥 BOOM! Ogag.';
+    return;
+  }
+
+  const minesAround = countMinesAround(index);
+  if (minesAround > 0) {
+    cell.textContent = minesAround;
+    cell.style.color = '#290076';
+  } else {
+    // Open neighbors recursively if no adjacent mines
+    getNeighbors(index).forEach(openCell);
+  }
+
+  if (openedCount === gridSize * gridSize - minesCount) {
+    gameOver = true;
+    message.textContent = '🎉 You Win! Congratulations!';
+    revealMines(true);
+  } else {
+    message.textContent = `Flags left: ${flagsLeft}`;
+  }
+}
+
+function revealMines(win = false) {
+  minePositions.forEach(i => {
+    const cell = board[i];
+    if (win && cell.dataset.flagged === 'true') {
+      cell.style.backgroundColor = '#5aff7b';
+    } else if (!win) {
+      cell.classList.add('open');
+      cell.textContent = '💣';
+      cell.style.color = '#ff3b3b';
+    }
+  });
+}
+
+function handleCellClick(e) {
+  const index = Number(e.target.dataset.index);
+  if (minePositions.size === 0) {
+    placeMines(index);
+  }
+  openCell(index);
+}
+
+function handleRightClick(e) {
+  e.preventDefault();
+  if (gameOver) return;
+
+  const cell = e.target;
+  if (cell.dataset.open === 'true') return;
+
+  if (cell.dataset.flagged === 'true') {
+    cell.dataset.flagged = 'false';
+    cell.classList.remove('flagged');
+    cell.textContent = '';
+    flagsLeft++;
+  } else {
+    if (flagsLeft === 0) return;
+    cell.dataset.flagged = 'true';
+    cell.classList.add('flagged');
+    cell.textContent = '🚩';
+    flagsLeft--;
+  }
+  message.textContent = `Flags left: ${flagsLeft}`;
+}
+
+resetBtn.addEventListener('click', () => {
+  createBoard();
+  message.textContent = `Flags left: ${minesCount}`;
+});
+
+createBoard();
+</script>
+
+</body>
+</html>
